@@ -5,6 +5,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+# A push to a branch that also has an open PR fires this workflow twice (once
+# on `push`, once on `pull_request`), building the same commit twice. Group
+# both events by their source branch so the second to start cancels the first,
+# leaving one run per branch. Keyed by branch name rather than scoping `push`
+# to a fixed branch, because this repo has no stable `main`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
