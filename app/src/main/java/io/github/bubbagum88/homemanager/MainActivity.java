@@ -92,6 +92,16 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * Runs a job on the background thread unless the activity is gone. A root
+     * command can take seconds; if the user backs out while one runs, its UI
+     * callback would otherwise queue more work on an executor that onDestroy()
+     * already shut down, throwing RejectedExecutionException on the main thread.
+     */
+    private void bg(Runnable r) {
+        if (!bg.isShutdown()) bg.execute(r);
+    }
+
     private void show(boolean installed) {
         installedPage.setVisibility(installed ? View.VISIBLE : View.GONE);
         marketPage.setVisibility(installed ? View.GONE : View.VISIBLE);
@@ -151,7 +161,7 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshInstalled() {
-        bg.execute(() -> {
+        bg(() -> {
             List<Homes.Home> list = Homes.installed(this);
             String cur = Homes.current();
             ui.post(() -> {
@@ -170,7 +180,7 @@ public final class MainActivity extends Activity {
 
     private void work(String msg, Job job) {
         status.setText(msg);
-        bg.execute(() -> {
+        bg(() -> {
             Root.Result r = job.run();
             ui.post(() -> {
                 status.setText((r.ok() ? "Done. " : "Failed (" + r.code + "). ") + r.out);
@@ -180,7 +190,7 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshInstalledKeepStatus() {
-        bg.execute(() -> {
+        bg(() -> {
             List<Homes.Home> list = Homes.installed(this);
             String cur = Homes.current();
             ui.post(() -> {
@@ -226,7 +236,7 @@ public final class MainActivity extends Activity {
 
     private void loadCatalog(boolean latest) {
         if (latest) status.setText("Downloading the latest list...");
-        bg.execute(() -> {
+        bg(() -> {
             try {
                 List<Catalog.Entry> c = latest ? Catalog.refresh(this) : Catalog.load(this);
                 ui.post(() -> {
@@ -261,7 +271,7 @@ public final class MainActivity extends Activity {
             return;
         }
         status.setText("Downloading " + e.name + "...");
-        bg.execute(() -> {
+        bg(() -> {
             try {
                 File f = Catalog.downloadApk(this, d.url, (done, total) -> {
                     if (done % (1 << 20) < 65536) {
